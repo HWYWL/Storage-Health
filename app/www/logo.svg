@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Storage Health">
+  <title>Storage Health</title>
+  <defs>
+    <linearGradient id="shBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f2733"/>
+      <stop offset="0.55" stop-color="#0a1620"/>
+      <stop offset="1" stop-color="#050c13"/>
+    </linearGradient>
+    <linearGradient id="shRing" x1="0.08" y1="0.92" x2="0.92" y2="0.08">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.58" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#8b93ff"/>
+    </linearGradient>
+    <filter id="shGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#shBg)"/>
+  <rect x="12" y="12" width="488" height="488" rx="102" fill="none" stroke="#22d3ee" stroke-opacity="0.16" stroke-width="3"/>
+
+  <g filter="url(#shGlow)" fill="none" stroke="url(#shRing)" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="256" cy="256" r="179" stroke-width="34"/>
+    <path d="M76.8 256h83.2l40.5-91.7 68.3 183.4 42.7-91.7h123.7" stroke-width="30"/>
+  </g>
+</svg>

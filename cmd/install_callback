@@ -1,0 +1,51 @@
+#!/bin/bash
+# 安装完成后执行：准备数据目录，并尝试补齐 smartmontools。
+# 安装失败不阻断应用安装，应用内也提供「一键安装」按钮。
+
+DATA_DIR="${TRIM_PKGVAR}/data"
+LOG_FILE="${TRIM_PKGVAR}/install.log"
+
+mkdir -p "${DATA_DIR}" 2>/dev/null
+echo "$(date '+%Y-%m-%d %H:%M:%S') - install_callback: data=${DATA_DIR}" >> "${LOG_FILE}" 2>/dev/null
+
+find_smartctl() {
+    local p
+    for p in /usr/sbin/smartctl /usr/bin/smartctl /sbin/smartctl /bin/smartctl; do
+        if [ -x "$p" ]; then
+            echo "$p"
+            return 0
+        fi
+    done
+    command -v smartctl 2>/dev/null
+}
+
+SMARTCTL="$(find_smartctl)"
+if [ -n "${SMARTCTL}" ]; then
+    echo "smartctl 已存在：${SMARTCTL}" >> "${LOG_FILE}" 2>/dev/null
+    exit 0
+fi
+
+if [ "$(id -u)" != "0" ]; then
+    echo "当前不是 root，跳过 smartmontools 安装" >> "${LOG_FILE}" 2>/dev/null
+    exit 0
+fi
+
+if ! command -v apt-get >/dev/null 2>&1; then
+    echo "未找到 apt-get，跳过 smartmontools 安装" >> "${LOG_FILE}" 2>/dev/null
+    exit 0
+fi
+
+echo "尝试安装 smartmontools ..." >> "${LOG_FILE}" 2>/dev/null
+DEBIAN_FRONTEND=noninteractive timeout 180 apt-get install -y smartmontools >> "${LOG_FILE}" 2>&1
+if [ -z "$(find_smartctl)" ]; then
+    DEBIAN_FRONTEND=noninteractive timeout 240 sh -c 'apt-get update && apt-get install -y smartmontools' >> "${LOG_FILE}" 2>&1
+fi
+
+SMARTCTL="$(find_smartctl)"
+if [ -n "${SMARTCTL}" ]; then
+    echo "smartmontools 安装完成：${SMARTCTL}" >> "${LOG_FILE}" 2>/dev/null
+else
+    echo "smartmontools 安装失败，可在应用内重试" >> "${LOG_FILE}" 2>/dev/null
+fi
+
+exit 0

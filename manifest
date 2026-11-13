@@ -1,0 +1,15 @@
+appname               = Storage-Health
+version               = 1.0.2
+display_name          = 存储健康
+desc                  = <p>检测硬盘 / SSD / NVMe / eMMC 的健康状态：SMART 指标、温度、寿命、RAID 阵列与文件系统错误。</p><p>安装后在浏览器打开即可查看每块盘的健康评分、通电时间、重映射 / 待映射扇区、NVMe 寿命消耗与温度趋势，无需命令行。</p><p><img src="https://raw.githubusercontent.com/HWYWL/Storage-Health/main/docs/preview-overview.png" width="600" alt="总览与磁盘健康"></p><p><img src="https://raw.githubusercontent.com/HWYWL/Storage-Health/main/docs/preview-storage.png" width="600" alt="RAID 阵列与文件系统"></p><p>开源地址：<a href="https://github.com/HWYWL/Storage-Health">github.com/HWYWL/Storage-Health</a></p>
+platform              = all
+source                = thirdparty
+maintainer            = 一叶秋枫
+maintainer_url        = https://github.com/HWYWL
+distributor           = 一叶秋枫
+distributor_url       = https://github.com/HWYWL/Storage-Health
+desktop_uidir         = ui
+desktop_applaunchname = Storage-Health.Application
+service_port          = 18207
+ctl_stop              = true
+changelog             = 1.0.2：更新应用中心与桌面图标（盘片 + 心电脉冲标识）；应用中心「开发者 / 发布者」可点击跳转 GitHub；应用介绍支持图文与开源地址；1.0.1：修「应用中心点打开没反应 / 打开是新标签」——桌面入口改为 iframe（飞牛桌面窗口内打开），服务改为监听 0.0.0.0，入口端口与 url 显式写死；自检与安装依赖接口增加同源校验；启动日志记录端口监听状态；1.0.0：首发，支持 SATA / SAS / USB / NVMe / eMMC 健康检测、SMART 属性与自检、温度与寿命趋势、RAID 状态、文件系统与 btrfs 错误统计

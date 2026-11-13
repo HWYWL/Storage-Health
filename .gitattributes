@@ -1,0 +1,10 @@
+# 统一使用 LF：cmd/ 下的 Shell 脚本若带 CRLF 会在 Linux 上执行失败
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.fpk binary
+*.tgz binary
+*.gz binary

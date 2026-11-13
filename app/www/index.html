@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="color-scheme" content="dark light" />
+<title>存储健康 · Storage Health</title>
+<script>
+/* 首帧前定主题，避免闪白。设计以深色为主，默认深色，仅记住用户手选。 */
+(function () {
+  var theme = 'dark';
+  try {
+    var saved = localStorage.getItem('storage-health.theme');
+    if (saved === 'dark' || saved === 'light') theme = saved;
+  } catch (e) {}
+  document.documentElement.setAttribute('data-theme', theme);
+})();
+</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg" />
+<link rel="apple-touch-icon" href="logo.svg" />
+<meta name="theme-color" content="#070b12" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="page">
+
+  <!-- ============ 图标栏 ============ -->
+  <aside class="rail">
+    <div class="logo" title="Storage Health">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.4"/>
+        <path d="M3.6 12h3.9l1.9-4.3 3.2 8.6 2-4.3h5.8"/>
+      </svg>
+    </div>
+
+    <div class="rail-btn" data-scroll="hero" title="总览">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    </div>
+    <div class="rail-btn active" data-scroll="disks-panel" title="存储健康">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="7" rx="2"/><rect x="2.5" y="13" width="19" height="7" rx="2"/><path d="M6 7.5h.01M6 16.5h.01"/></svg>
+    </div>
+    <div class="rail-btn" data-scroll="array-panel" title="RAID 阵列">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M10 12h4"/></svg>
+    </div>
+    <div class="rail-btn" data-scroll="fs-panel" title="文件系统">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </div>
+    <div class="rail-btn" data-scroll="notes-panel" title="判读说明">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+    </div>
+
+    <div class="rail-sep"></div>
+
+    <div class="rail-btn" id="railLogs" title="运行日志">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg>
+    </div>
+
+    <div class="rail-spacer"></div>
+
+    <a class="rail-btn" href="https://github.com/HWYWL/Storage-Health" target="_blank" rel="noopener noreferrer" title="开源仓库 · github.com/HWYWL" aria-label="打开开源仓库">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.02c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.27-1.68-1.27-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.25 3.33.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/></svg>
+    </a>
+
+    <div class="rail-btn" id="themeBtn" title="切换主题">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </div>
+    <div class="rail-btn" id="railRefresh" title="立即检测">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 4.5v5h-5"/></svg>
+    </div>
+  </aside>
+
+  <!-- ============ 主体 ============ -->
+  <main class="main">
+  <div class="wrap">
+
+    <header class="topbar">
+      <div class="titles">
+        <h1>存储健康 <span class="live"><i></i>live</span></h1>
+        <p>健康检查 · HDD / SSD / NVMe / eMMC 的 SMART 与磨损状态</p>
+      </div>
+      <div class="meta">
+        <span class="chip" id="chip-host">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+          <b>--</b>
+        </span>
+        <span class="chip" id="chip-uptime">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          已运行 <b>--</b>
+        </span>
+        <span class="chip" id="chip-time">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 3 4-7 5 5"/></svg>
+          检测于 <b>--</b>
+        </span>
+        <button class="btn icon" id="btn-refresh" title="立即检测" aria-label="立即检测">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+        </button>
+        <button class="btn primary" id="btn-refresh-main">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          立即检测
+        </button>
+      </div>
+    </header>
+
+    <div id="alert-area"></div>
+
+    <section class="hero" id="hero">
+      <span class="hud tl"></span><span class="hud tr"></span>
+      <span class="hud bl"></span><span class="hud br"></span>
+
+      <div class="hero-left">
+        <div class="gauge">
+          <svg viewBox="0 0 200 200" aria-label="健康评分">
+            <defs>
+              <linearGradient id="gArc" x1="0.04" y1="0.82" x2="0.96" y2="0.82">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="58%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#f5a524" id="gArcEnd"/>
+              </linearGradient>
+              <filter id="fGlow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="4" result="b"/>
+                <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <g id="ticks"></g>
+            <path class="arc-track" pathLength="100" d="M 46.26 153.74 A 76 76 0 1 1 153.74 153.74"/>
+            <path class="arc" id="gauge-arc" pathLength="100" d="M 46.26 153.74 A 76 76 0 1 1 153.74 153.74"/>
+          </svg>
+          <div class="gauge-center">
+            <div class="score"><span id="hero-score">--</span><small>分</small></div>
+            <div class="score-cap">health</div>
+          </div>
+        </div>
+
+        <div class="verdict">
+          <span class="badge dim" id="hero-badge">读取中</span>
+          <h2 id="hero-title">正在扫描存储设备…</h2>
+          <p id="hero-desc">首次打开需要几秒钟读取 SMART 数据</p>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="stat">
+          <div class="stat-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="5" width="19" height="6" rx="2"/><rect x="2.5" y="13" width="19" height="6" rx="2"/></svg>
+            磁盘
+          </div>
+          <div class="stat-value" id="stat-disks">--</div>
+          <div class="stat-sub" id="stat-disks-sub">--</div>
+        </div>
+        <div class="stat">
+          <div class="stat-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>
+            总容量
+          </div>
+          <div class="stat-value"><span id="stat-cap">--</span><span id="stat-cap-unit"></span></div>
+          <div class="stat-sub">物理磁盘合计</div>
+        </div>
+        <div class="stat">
+          <div class="stat-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/><path d="M14 14l5 5"/></svg>
+            最高温度
+          </div>
+          <div class="stat-value"><span id="stat-temp">--</span><span id="stat-temp-unit"></span></div>
+          <div class="stat-sub" id="stat-temp-sub">--</div>
+        </div>
+        <div class="stat">
+          <div class="stat-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>
+            阵列
+          </div>
+          <div class="stat-value" id="stat-arrays">--</div>
+          <div class="stat-sub" id="stat-arrays-sub">--</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="disks-panel">
+      <div class="panel-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="7" rx="2"/><rect x="2.5" y="13" width="19" height="7" rx="2"/><path d="M6 7.5h.01M6 16.5h.01"/></svg>
+          物理磁盘
+        </h3>
+        <span class="sub" id="disk-sub">读取中…</span>
+        <div class="right">
+          <div class="filters" id="disk-filter">
+            <span class="filter on" data-filter="all">全部</span>
+            <span class="filter" data-filter="hdd">HDD</span>
+            <span class="filter" data-filter="ssd">SSD</span>
+            <span class="filter" data-filter="nvme">NVMe</span>
+            <span class="filter" data-filter="mmc">eMMC</span>
+          </div>
+        </div>
+      </div>
+      <div class="disks" id="disk-list"></div>
+    </section>
+
+    <section class="panel" id="array-panel" hidden>
+      <div class="panel-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/><path d="M10 12h4"/></svg>
+          RAID 阵列
+        </h3>
+        <span class="sub" id="array-sub">--</span>
+        <div class="right" id="array-badge"></div>
+      </div>
+      <div class="raids" id="raid-list"></div>
+    </section>
+
+    <section class="panel" id="fs-panel">
+      <div class="panel-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          文件系统
+        </h3>
+        <span class="sub" id="fs-sub">--</span>
+        <div class="right"><span class="badge cyan">阈值 80%</span></div>
+      </div>
+
+      <div class="fs-head">
+        <span>挂载点</span><span>设备 / 卷</span><span>使用率</span><span>已用</span><span>可用</span><span>容量</span>
+      </div>
+      <div class="fs" id="fs-list"></div>
+    </section>
+
+    <section class="panel" id="notes-panel">
+      <div class="panel-head">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+          判读说明
+        </h3>
+        <span class="sub">SMART 仅作参考，重要数据请保留备份</span>
+      </div>
+
+      <div class="notes">
+        <div class="note sev">
+          <div class="note-dot">01</div>
+          <div class="note-body">
+            <h4>重映射 / 待映射扇区</h4>
+            <p>非 0 即为报警。待映射（C5）出现说明扇区已不稳定，优先备份数据。</p>
+          </div>
+        </div>
+        <div class="note warn">
+          <div class="note-dot">02</div>
+          <div class="note-body">
+            <h4>接口 CRC 错误</h4>
+            <p>多为 SATA 线缆或接口接触问题，先换线再观察，不必急着换盘。</p>
+          </div>
+        </div>
+        <div class="note warn">
+          <div class="note-dot">03</div>
+          <div class="note-body">
+            <h4>已用寿命 / 剩余空间</h4>
+            <p>NVMe 与 SSD 的 NAND 磨损指标，超过 90% 建议规划更换。</p>
+          </div>
+        </div>
+        <div class="note info">
+          <div class="note-dot">04</div>
+          <div class="note-body">
+            <h4>eMMC Life Time A/B 与 Pre EOL</h4>
+            <p>系统盘 eMMC 的寿命估算，Pre EOL 进入告警需尽快排查写入压力。</p>
+          </div>
+        </div>
+        <div class="note info">
+          <div class="note-dot">05</div>
+          <div class="note-body">
+            <h4>休眠 / 待机不唤醒</h4>
+            <p>配合 <code>smartctl -n standby</code> 使用，盘休眠时读数滞后属正常现象。</p>
+          </div>
+        </div>
+        <div class="note info">
+          <div class="note-dot">06</div>
+          <div class="note-body">
+            <h4>温度判读</h4>
+            <p>HDD 建议 45℃ 以下、NVMe 建议 70℃ 以下；持续高温会加速磨损。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="ver">Storage-Health v1.0.2</span>
+      <span class="sep">|</span>
+      <span>数据来自 smartctl 与内核 sysfs</span>
+      <span class="sep">|</span>
+      <button class="btn small" id="btn-logs">运行日志</button>
+      <span class="sep">|</span>
+      <a class="dev" href="https://github.com/HWYWL/Storage-Health" target="_blank" rel="noopener noreferrer" title="开发者 HWYWL · github.com/HWYWL/Storage-Health">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.02c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.27-1.68-1.27-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.25 3.33.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/></svg>
+        <span>开发者 <b>HWYWL</b></span>
+        <svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5H19.5v6"/><path d="M19.5 4.5L11 13"/><path d="M18 14.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4.5"/></svg>
+      </a>
+      <div class="right">
+        <span id="foot-scan">上次扫描 --</span>
+        <span class="sep">·</span>
+        <span id="foot-auto">自动刷新 30s</span>
+      </div>
+    </footer>
+
+  </div>
+  </main>
+</div>
+
+<!-- ============ 磁盘详情 ============ -->
+<dialog id="disk-dialog" class="sheet">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <div class="sheet-title">
+        <strong id="dd-title">磁盘详情</strong>
+        <span class="muted" id="dd-sub"></span>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn tiny" id="dd-close">关闭</button>
+      </div>
+    </div>
+    <div class="sheet-body" id="dd-body"></div>
+  </div>
+</dialog>
+
+<!-- ============ 运行日志 ============ -->
+<dialog id="log-dialog" class="sheet">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <div class="sheet-title">
+        <strong>运行日志</strong>
+        <span class="muted">最近 400 行</span>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn tiny" id="log-reload">刷新</button>
+        <button type="button" class="btn tiny" id="log-close">关闭</button>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <pre class="raw" id="log-body">加载中…</pre>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+<script src="app.js"></script>
+</body>
+</html>
