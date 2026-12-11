@@ -1,12 +1,13 @@
 {
     ".url": {
-        "Storage-Health.Application": {
+        "com.yi.storage.Application": {
             "title": "存储健康",
             "icon": "images/icon_{0}.png",
             "type": "iframe",
-            "protocol": "http",
-            "port": "18207",
-            "url": "/",
+            "protocol": "",
+            "gatewayPrefix": "/app/com-yi-storage",
+            "gatewaySocket": "app.sock",
+            "url": "/app/com-yi-storage/",
             "allUsers": false
         }
     }

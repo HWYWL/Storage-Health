@@ -27,7 +27,7 @@ import subprocess
 import threading
 import time
 
-APP_VERSION = os.environ.get("APP_VERSION") or "1.0.2"
+APP_VERSION = os.environ.get("APP_VERSION") or "1.0.4"
 DEFAULT_DATA_DIR = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data")
 )
@@ -553,7 +553,10 @@ def smart_read(dev, transport):
         raw = out or err
         data = _json_load(out)
         if data is None:
-            last_error = (err or out or "").strip()[:400] or "smartctl 输出无法解析"
+            detail = (err or out or "").strip()[:400]
+            if "Permission denied" in detail or "Operation not permitted" in detail:
+                detail = "权限不足，无法读取 SMART（smartctl 需要 root 权限）"
+            last_error = detail or "smartctl 输出无法解析"
             continue
         info = data.get("smartctl") or {}
         exit_status = _to_int(info.get("exit_status")) or 0
@@ -1580,8 +1583,8 @@ def _collect_alerts(disks, arrays, filesystems, smart_ok, is_root):
             "level": "warning",
             "scope": "system",
             "target": "root",
-            "title": "应用未以 root 身份运行",
-            "text": "读取 SMART 需要 root 权限，请把 config/privilege 的 run-as 改为 root 后重新安装",
+            "title": "应用缺少读取 SMART 的权限",
+            "text": "当前以非 root 身份运行，smartctl 无法直通读取磁盘。请升级到 1.0.4 或联系开发者。",
         })
     order = {"danger": 0, "warning": 1, "attention": 2, "normal": 3, "unknown": 4}
     alerts.sort(key=lambda item: order.get(item["level"], 9))
@@ -1805,7 +1808,7 @@ def install_smartmontools():
     if smart_binary():
         return {"ok": True, "message": "smartmontools 已安装"}
     if not (hasattr(os, "geteuid") and os.geteuid() == 0):
-        return {"ok": False, "error": "需要 root 权限：请将 config/privilege 的 run-as 设为 root 后重新安装应用"}
+        return {"ok": False, "error": "需要 root 权限才能安装系统软件，请升级到 1.0.4 或联系开发者"}
     apt = which("apt-get")
     if not apt:
         return {"ok": False, "error": "未找到 apt-get，请手动安装 smartmontools"}

@@ -3,8 +3,8 @@
 """Storage-Health HTTP 服务（纯 Python 标准库）。
 
 环境变量：
-    APP_PORT        监听端口（来自 manifest.service_port）
-    APP_HOST        监听地址，默认 127.0.0.1（由飞牛统一网关转发）
+    APP_SOCK        监听的 Unix Socket 路径（由飞牛统一网关转发）
+    APP_PREFIX      网关路径前缀，如 /app/com-yi-storage
     APP_WWW_DIR     静态页面目录
     APP_DATA_DIR    数据目录（历史曲线）
     APP_VERSION     版本号
@@ -22,23 +22,25 @@
 import json
 import os
 import re
+import socketserver
 import sys
 import time
 import traceback
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import health  # noqa: E402
 
-APP_VERSION = os.environ.get("APP_VERSION") or "1.0.2"
+APP_VERSION = os.environ.get("APP_VERSION") or "1.0.4"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WWW_DIR = os.environ.get("APP_WWW_DIR") or os.path.join(os.path.dirname(BASE_DIR), "www")
-PORT = int(os.environ.get("APP_PORT") or 18207)
-# 飞牛桌面用 http://<NAS-IP>:<port>/ 以内嵌窗口方式加载应用，
-# 因此必须监听 0.0.0.0；只监听 127.0.0.1 会导致点「打开」后窗口空白/无反应。
-HOST = os.environ.get("APP_HOST") or "0.0.0.0"
+# 统一网关模式：服务只监听 Unix Socket，由飞牛 fnOS 先校验用户登录态，
+# 再把请求转发进来。不再监听任何 TCP 端口，因此不存在免鉴权暴露。
+SOCK_PATH = os.environ.get("APP_SOCK") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.sock")
+GATEWAY_PREFIX = (os.environ.get("APP_PREFIX") or "/app/com-yi-storage").rstrip("/")
 MAX_BODY = 1024 * 1024
 
 CONTENT_TYPES = {
@@ -58,6 +60,24 @@ DISK_NAME_RE = re.compile(r"^[a-z0-9]+$")
 
 def log(*args):
     print("[%s]" % time.strftime("%Y-%m-%d %H:%M:%S"), *args, flush=True)
+
+
+# Windows 等非 Unix 平台没有 Unix Stream Server（仅本地调试导入时用到），
+# 用 TCP 版本占位；实际运行环境 fnOS 一定走 Unix Socket。
+_UnixStreamServer = getattr(socketserver, "ThreadingUnixStreamServer", None) \
+    or socketserver.ThreadingTCPServer
+
+
+class UnixHTTPServer(_UnixStreamServer):
+    """只监听 Unix Socket 的 HTTP 服务，供飞牛统一网关转发。"""
+    daemon_threads = True
+    allow_reuse_address = True
+    request_queue_size = 128
+
+    def get_request(self):
+        request, _ = super().get_request()
+        # BaseHTTPRequestHandler 需要一个可索引的客户端地址
+        return request, ("unix", 0)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -121,16 +141,51 @@ class Handler(BaseHTTPRequestHandler):
         return name
 
     def _same_origin(self):
-        """写操作只接受同源请求，避免应用监听 0.0.0.0 后被跨站伪造（CSRF）。"""
+        """写操作只接受同源请求，作为网关鉴权之外的纵深防御（CSRF）。"""
         origin = self.headers.get("Origin") or ""
         if not origin:
             return True
         host = (self.headers.get("Host") or "").strip().lower()
         return (urlparse(origin).netloc or "").strip().lower() == host
 
+    # -------------------------------------------------------------- 鉴权
+
+    def _strip_prefix(self):
+        """统一网关转发时会带上 /app/<name> 前缀，这里剥掉后再路由。"""
+        prefix = GATEWAY_PREFIX
+        if prefix and self.path.startswith(prefix):
+            rest = self.path[len(prefix):]
+            if not rest:
+                rest = "/"
+            elif not rest.startswith("/"):
+                rest = "/" + rest
+            self.path = rest
+
+    def _require_login(self):
+        """网关已校验会话；没有该 Header 说明请求绕过了网关，直接拒绝。"""
+        uid = (self.headers.get("X-Trim-Userid") or "").strip()
+        if not uid:
+            self.close_connection = True
+            self._error(403, "未登录或登录状态已失效，请从飞牛 fnOS 桌面打开本应用")
+            return False
+        return True
+
+    def _require_admin(self):
+        """读盘 SMART、触发自检属于敏感操作，仅管理员可用。"""
+        if not self._require_login():
+            return False
+        if (self.headers.get("X-Trim-Isadmin") or "").strip().lower() != "true":
+            self.close_connection = True
+            self._error(403, "该操作需要管理员权限")
+            return False
+        return True
+
     # -------------------------------------------------------------- 路由
 
     def do_GET(self):
+        self._strip_prefix()
+        if not self._require_login():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         try:
@@ -146,6 +201,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.do_GET()
 
     def do_POST(self):
+        self._strip_prefix()
+        if not self._require_admin():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         try:
@@ -185,8 +243,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({
                 "ok": True,
                 "version": APP_VERSION,
-                "port": PORT,
-                "host": HOST,
+                "transport": "unix",
+                "sock": SOCK_PATH,
+                "prefix": GATEWAY_PREFIX,
                 "www_dir": WWW_DIR,
                 "data_dir": health.DATA_DIR,
                 "environment": environment,
@@ -220,15 +279,30 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    log("Storage-Health %s 启动：http://%s:%d （静态目录 %s）" % (APP_VERSION, HOST, PORT, WWW_DIR))
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
-    server.daemon_threads = True
+    sock_dir = os.path.dirname(SOCK_PATH)
+    if sock_dir:
+        os.makedirs(sock_dir, exist_ok=True)
+    try:
+        os.unlink(SOCK_PATH)
+    except OSError:
+        pass
+    log("Storage-Health %s 启动：unix:%s prefix=%s （静态目录 %s）"
+        % (APP_VERSION, SOCK_PATH, GATEWAY_PREFIX, WWW_DIR))
+    server = UnixHTTPServer(SOCK_PATH, Handler)
+    try:
+        os.chmod(SOCK_PATH, 0o660)
+    except OSError:
+        pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         log("收到中断信号，退出")
     finally:
         server.server_close()
+        try:
+            os.unlink(SOCK_PATH)
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":

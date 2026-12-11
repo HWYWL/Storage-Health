@@ -61,16 +61,16 @@ eMMC 寿命（Life Time A/B、Pre EOL）的判读方式参考了 iStoreOS 的 eM
 
 ```text
 Storage-Health/
-├── manifest                  # 飞牛应用清单（名称、版本、端口）
+├── manifest                  # 飞牛应用清单（名称、版本、应用中心介绍）
 ├── app/
 │   ├── server/
-│   │   ├── app.py            # HTTP 服务与 JSON API
+│   │   ├── app.py            # HTTP 服务与 JSON API（监听内部 Unix Socket）
 │   │   └── health.py         # 数据采集、评分、历史记录
-│   ├── ui/                   # 桌面图标与入口配置
+│   ├── ui/                   # 桌面图标与网关入口配置
 │   └── www/                  # 前端页面（index.html / style.css / app.js）
 ├── cmd/                      # 生命周期脚本（main 启动服务）
 ├── config/
-│   ├── privilege             # 以 root 运行（读取 SMART 必需）
+│   ├── privilege             # 运行身份（root，读取 SMART 必需）
 │   └── resource              # 数据共享声明
 ├── tools/
 │   └── preview.py            # 本地界面预览（样例数据）
@@ -90,56 +90,55 @@ fnpack build Storage-Health
 
 `fnpack` 由飞牛应用开发工具提供；也可以直接把本目录交给飞牛应用打包流程。
 
-### 2. 安装
+### 2. 安装与打开
 
 在飞牛「应用中心 → 手动安装」选择生成的 `.fpk`，或上传到 NAS 后由系统安装。
-安装完成后，桌面会出现「存储健康」图标，入口地址为 `http://<NAS>:18207/`
-（端口在 `manifest` 的 `service_port` 与 `app/ui/config` 的 `port` 中保持一致）。
+安装完成后，桌面会出现「存储健康」图标，点击即可在飞牛桌面窗口内打开。
 
-### 3. 打开方式（桌面窗口，重要）
+服务不再监听任何 TCP 端口，只监听应用目录内的 Unix Socket，由飞牛统一网关完成登录校验后转发请求：
+
+- 入口：`/app/com-yi-storage/`
+- 传输：`unix:${TRIM_APPDEST}/app/app.sock`
+- 未登录请求会被网关拦截；刷新扫描、SMART 自检、安装依赖等敏感操作还要求管理员权限
+
+### 3. 入口配置（重要）
 
 `app/ui/config` 决定飞牛怎么打开这个应用：
 
 ```json
-"Storage-Health.Application": {
+"com.yi.storage.Application": {
     "title": "存储健康",
     "icon": "images/icon_{0}.png",
     "type": "iframe",
-    "protocol": "http",
-    "port": "18207",
-    "url": "/",
+    "protocol": "",
+    "gatewayPrefix": "/app/com-yi-storage",
+    "gatewaySocket": "app.sock",
+    "url": "/app/com-yi-storage/",
     "allUsers": false
 }
 ```
 
 - `type` 必须是 **`iframe`**，飞牛桌面才会用「应用窗口」在桌面内悬浮加载；
   写成 `url` 会变成浏览器新标签（甚至被拦截弹窗，看起来像「点了没反应」）。
-- 桌面窗口用 `http://<NAS-IP>:18207/` 加载页面，所以服务必须监听 `0.0.0.0`（默认已是）。
-  只监听 `127.0.0.1` 会导致窗口空白、点击无反应。
-- 页面静态资源与接口都用相对路径，因此被挂在子路径下也能正常加载，且不发送
+- `gatewayPrefix` / `gatewaySocket` 必须与 `manifest` 的 `appname`（`com.yi.storage`）
+  和 `cmd/main` 里的 `SOCK_PATH` 保持一致。
+- 页面静态资源与接口都用相对路径，因此挂在子路径下也能正常加载，且不发送
   `X-Frame-Options`，可安全内嵌。
 
-**点了「打开」没反应的排查顺序**（SSH）：
+**点「打开」没反应时的排查顺序**（SSH）：
 
 ```bash
-cat /var/apps/Storage-Health/var/info.log        # 看服务是否启动、listen 是否为 1
-ss -ltn | grep 18207                             # 应看到 0.0.0.0:18207
-curl -I http://127.0.0.1:18207/                  # 应返回 200
-curl -I http://<NAS-IP>:18207/                   # 局域网地址也要能通
+cat /var/apps/com.yi.storage/var/info.log          # 看进程与 Socket 是否就绪
+ls -l /var/apps/com.yi.storage/app/app.sock        # 应存在，属主为 storage-health
+systemctl restart trim_app_center.service          # 刷新飞牛应用中心 / 桌面入口缓存
 ```
 
-若 `listen: 0`，先看日志里的 python 路径与异常。改过 `ui/config` 后必须重新打包安装
-（`manifest` 的 `version` 要递增），覆盖安装后如果桌面入口还是旧的，在 NAS 上执行：
-
-```bash
-systemctl restart trim_app_center.service   # 刷新飞牛应用中心 / 桌面入口缓存
-```
-
-然后刷新浏览器页面再点「打开」。
+若日志出现 `socket 未就绪`，先确认 Python 路径与 `app/server/app.py` 是否存在。
 
 ### 4. 权限说明（重要）
 
-读取 SMART 需要直接访问块设备，因此 `config/privilege` 使用：
+读取 SMART 需要向块设备发送 ATA / NVMe 直通命令，这要求 `CAP_SYS_RAWIO`
+（NVMe 还需要 `CAP_SYS_ADMIN`）。因此 `config/privilege` 使用：
 
 ```json
 {
@@ -149,12 +148,15 @@ systemctl restart trim_app_center.service   # 刷新飞牛应用中心 / 桌面�
 }
 ```
 
-- 以 root 运行的应用**无法上架飞牛官方应用中心**，只适合侧载 / 社区分发；
-- 如果改成 `package`，页面仍可打开，但只显示容量、阵列与文件系统，SMART 全部为「未知」，
-  页面会给出「应用未以 root 身份运行」的提示；
-- 服务监听 `0.0.0.0`（桌面窗口需要），因此局域网内可直连 `http://<NAS-IP>:18207/`。
-  该地址没有飞牛账号鉴权，请只在可信内网使用；写操作（自检、安装依赖）已加同源校验，
-  降低被跨站伪造的风险。需要收紧时可设置 `APP_HOST=127.0.0.1`，但桌面窗口会无法加载。
+- **只加入 `disk` 组是不够的**：`disk` 组只能 `open()` 块设备读取容量 / 型号，
+  `smartctl` 的 SG_IO 仍会返回 `Permission denied`，SMART 全部为「未知」；
+- 飞牛上的 `smartctl` 没有 setuid，`setcap` 也会因缺少 `CAP_SETFCAP` 失败，
+  所以没有「只给 smartctl 加能力」的捷径；
+- 官方文档对 root 模式的态度是「不建议、非首选」，并要求长期服务尽量降权。
+  本应用为恢复 SMART 读取，当前让服务以 root 运行，同时用
+  「只监听 Unix Socket + 网关登录校验 + 敏感操作限管理员」收敛暴露面；
+- 若要严格遵循「非 root Web」，可改为「root 特权采集器 + 包用户 Web」的分体架构，
+  但需要真机回归后再发布。
 
 ### 5. 依赖
 
@@ -198,7 +200,7 @@ systemctl restart trim_app_center.service   # 刷新飞牛应用中心 / 桌面�
 
 ## HTTP API
 
-服务仅监听本机，供前端调用：
+服务只监听内部 Unix Socket，经飞牛网关转发；下表为剥离 `/app/com-yi-storage` 前缀后的内部路由：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -218,8 +220,8 @@ systemctl restart trim_app_center.service   # 刷新飞牛应用中心 / 桌面�
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `APP_PORT` | `18207` | 监听端口 |
-| `APP_HOST` | `0.0.0.0` | 监听地址（飞牛桌面窗口需要 0.0.0.0） |
+| `APP_SOCK` | `${TRIM_APPDEST}/app/app.sock` | 监听的 Unix Socket 路径 |
+| `APP_PREFIX` | `/app/com-yi-storage` | 网关路径前缀 |
 | `APP_WWW_DIR` | `app/www` | 静态页面目录 |
 | `APP_DATA_DIR` | `${TRIM_PKGVAR}/data` | 历史曲线目录 |
 | `APP_CACHE_TTL` | `30` | 快照缓存秒数 |
@@ -247,7 +249,7 @@ python tools/preview.py
 - 深度休眠（USB 桥接、部分 SATA 待机）的磁盘可能完全读不到 SMART，此时显示「未知」；
 - USB 硬盘盒需要 `-d sat` 之类的桥接参数，代码会依次尝试，仍失败时会给出提示；
 - 部分企业级 SAS 盘的寿命与错误计数来自 SCSI 日志，字段完整度取决于固件；
-- 应用以 root 运行，请只从可信来源安装，并注意 `manifest` 中的维护者信息。
+- 应用以 root 运行；SMART 直通读取无法在纯包用户下完成，请只从可信来源安装，并注意 `manifest` 中的维护者信息。
 
 ---
 

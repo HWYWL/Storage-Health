@@ -8,7 +8,8 @@ APP_ROOT="${TRIM_APPDEST:-$(cd "$(dirname "$0")/.." && pwd)/app}"
 WWW_DIR="${APP_ROOT}/www"
 SERVER_PY="${APP_ROOT}/server/app.py"
 DATA_DIR="${TRIM_PKGVAR}/data"
-PORT="${TRIM_SERVICE_PORT:-18207}"
+SOCK_PATH="${APP_ROOT}/app.sock"
+GATEWAY_PREFIX="/app/com-yi-storage"
 
 mkdir -p "${DATA_DIR}" 2>/dev/null
 mkdir -p "${TRIM_PKGVAR}" 2>/dev/null
@@ -41,9 +42,8 @@ if [ -n "${PY_BIN}" ] && [ -f "${SERVER_PY}" ]; then
     CMD="exec '${PY_BIN}' '${SERVER_PY}'"
 fi
 
-export APP_PORT="${PORT}"
-# 飞牛桌面以内嵌窗口打开 http://<NAS-IP>:<port>/，必须是 0.0.0.0
-export APP_HOST="${APP_HOST:-0.0.0.0}"
+export APP_SOCK="${SOCK_PATH}"
+export APP_PREFIX="${GATEWAY_PREFIX}"
 export APP_WWW_DIR="${WWW_DIR}"
 export APP_DATA_DIR="${DATA_DIR}"
 export APP_VERSION="${TRIM_APPVER:-1.0.0}"
@@ -66,7 +66,8 @@ start_process() {
         return 1
     fi
 
-    log_msg "Starting process ... python=${PY_BIN} port=${PORT} app=${APP_ROOT} data=${DATA_DIR}"
+    log_msg "Starting process ... python=${PY_BIN} sock=${SOCK_PATH} app=${APP_ROOT} data=${DATA_DIR}"
+    rm -f "${SOCK_PATH}" 2>/dev/null
     bash -c "${CMD}" >> ${LOG_FILE} 2>&1 &
     printf "%s" "$!" > ${PID_FILE}
 
@@ -77,11 +78,24 @@ start_process() {
         rm -f "${PID_FILE}"
         return 1
     fi
-    # 检查端口是否已监听，便于定位「点打开没反应」这类问题
-    if command -v ss >/dev/null 2>&1; then
-        log_msg "listen: $(ss -ltn 2>/dev/null | grep -c ":${PORT} ")"
+    # 等待 Unix Socket 就绪：统一网关按此 Socket 转发，没有它就等于应用没起来
+    local waited=0
+    while [ ! -S "${SOCK_PATH}" ] && [ ${waited} -lt 10 ]; do
+        sleep 0.5
+        waited=$((waited + 1))
+    done
+    if [ ! -S "${SOCK_PATH}" ]; then
+        log_msg "socket 未就绪：${SOCK_PATH}"
+        echo "服务启动失败：未创建 ${SOCK_PATH}，请查看日志" >> "${TRIM_TEMP_LOGFILE:-/dev/null}"
+        return 1
     fi
-    log_msg "服务已启动：http://${APP_HOST}:${PORT}"
+    # 服务以 root 运行，但网关以包用户身份转发；把 Socket 交给包用户，
+    # 保证网关能连上（root 仍可访问），避免应用完全打不开。
+    if [ -n "${TRIM_USERNAME}" ] && id "${TRIM_USERNAME}" >/dev/null 2>&1; then
+        chown "${TRIM_USERNAME}" "${SOCK_PATH}" 2>/dev/null
+        chmod 0660 "${SOCK_PATH}" 2>/dev/null
+    fi
+    log_msg "服务已启动：unix:${SOCK_PATH} prefix=${GATEWAY_PREFIX}"
     return 0
 }
 
@@ -118,6 +132,7 @@ stop_process() {
         fi
     fi
 
+    rm -f "${SOCK_PATH}" 2>/dev/null
     return 0
 }
 
